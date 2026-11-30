@@ -4,10 +4,12 @@ use std::path::Path;
 use windows::core::{w, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{BOOL, COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, EndPaint, FillRect,
-    InvalidateRect, RoundRect, SelectObject, SetBkColor, SetTextColor, UpdateWindow,
-    CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY, FF_DONTCARE, FW_BOLD,
-    FW_NORMAL, FW_SEMIBOLD, HBRUSH, HDC, HFONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID,
+    BeginPaint, CreateCompatibleDC, CreateFontW, CreatePen, CreateSolidBrush, DeleteDC,
+    DeleteObject, DrawTextW, EndPaint, FillRect, GetObjectW, InvalidateRect, RoundRect,
+    SelectObject, SetBkColor, SetBkMode, SetStretchBltMode, SetTextColor, StretchBlt, UpdateWindow,
+    BITMAP, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY, DT_CENTER,
+    DT_SINGLELINE, DT_VCENTER, FF_DONTCARE, FW_BOLD, FW_NORMAL, FW_SEMIBOLD, HALFTONE, HBITMAP,
+    HBRUSH, HDC, HFONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -29,16 +31,17 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow,
     DispatchMessageW, DrawIconEx, GetClientRect, GetMessageW, GetWindowRect, GetWindowTextLengthW,
-    GetWindowTextW, LoadCursorW, LoadImageW, MoveWindow, PostMessageW, PostQuitMessage,
-    RegisterClassW, SendMessageW, SetWindowTextW, ShowWindow, TranslateMessage, BM_GETCHECK,
-    BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_PUSHBUTTON,
-    CBN_SELCHANGE, CBS_DROPDOWNLIST, CB_ADDSTRING, CB_GETCURSEL, CB_RESETCONTENT, CB_SETCURSEL,
-    CB_SETDROPPEDWIDTH, CB_SHOWDROPDOWN, CW_USEDEFAULT, DI_NORMAL, ES_AUTOHSCROLL, HICON, HMENU,
-    ICON_BIG, ICON_SMALL, IDC_ARROW, IMAGE_ICON, LR_DEFAULTSIZE, LR_SHARED, MINMAXINFO, MSG,
-    MSGFLT_ALLOW, SW_HIDE, SW_SHOW, WM_APP, WM_CLOSE, WM_COMMAND, WM_COPYDATA, WM_CREATE,
-    WM_CTLCOLORSTATIC, WM_DESTROY, WM_DPICHANGED, WM_DROPFILES, WM_GETMINMAXINFO, WM_PAINT,
-    WM_SETFONT, WM_SETICON, WM_SIZE, WNDCLASSW, WS_BORDER, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN,
-    WS_EX_CLIENTEDGE, WS_GROUP, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_SYSMENU,
+    GetWindowTextW, IsWindow, LoadCursorW, LoadImageW, MoveWindow, PostMessageW, PostQuitMessage,
+    RegisterClassW, SendMessageW, SetForegroundWindow, SetWindowTextW, ShowWindow,
+    TranslateMessage, BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON,
+    BS_DEFPUSHBUTTON, BS_PUSHBUTTON, CBN_SELCHANGE, CBS_DROPDOWNLIST, CB_ADDSTRING, CB_GETCURSEL,
+    CB_RESETCONTENT, CB_SETCURSEL, CB_SETDROPPEDWIDTH, CB_SHOWDROPDOWN, CW_USEDEFAULT, DI_NORMAL,
+    ES_AUTOHSCROLL, HICON, HMENU, ICON_BIG, ICON_SMALL, IDC_ARROW, IMAGE_BITMAP, IMAGE_ICON,
+    LR_DEFAULTCOLOR, LR_DEFAULTSIZE, LR_SHARED, MINMAXINFO, MSG, MSGFLT_ALLOW, SW_HIDE, SW_SHOW,
+    WM_APP, WM_CLOSE, WM_COMMAND, WM_COPYDATA, WM_CREATE, WM_CTLCOLORSTATIC, WM_DESTROY,
+    WM_DPICHANGED, WM_DROPFILES, WM_GETMINMAXINFO, WM_KEYDOWN, WM_PAINT, WM_SETFONT, WM_SETICON,
+    WM_SIZE, WNDCLASSW, WS_BORDER, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_EX_CLIENTEDGE,
+    WS_GROUP, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_OVERLAPPEDWINDOW, WS_SYSMENU,
     WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
@@ -72,6 +75,7 @@ const ID_BTN_TOGGLE: usize = 2014;
 const ID_BTN_REMOVE: usize = 2015;
 const ID_BTN_REFRESH: usize = 2016;
 const ID_LBL_STATUS: usize = 2017;
+const ID_BTN_DONATE: usize = 2018;
 
 const fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
     COLORREF((r as u32) | ((g as u32) << 8) | ((b as u32) << 16))
@@ -127,6 +131,7 @@ struct UiHandles {
 
     lbl_hdr_title: HWND,
     lbl_hdr_sub: HWND,
+    btn_donate: HWND,
 
     radio_mode_all: HWND,
     radio_mode_domain: HWND,
@@ -167,6 +172,7 @@ impl Default for UiHandles {
             header_icon: HICON::default(),
             lbl_hdr_title: HWND::default(),
             lbl_hdr_sub: HWND::default(),
+            btn_donate: HWND::default(),
             radio_mode_all: HWND::default(),
             radio_mode_domain: HWND::default(),
             current_mode: UiMode::BlockAllNetwork,
@@ -191,6 +197,9 @@ impl Default for UiHandles {
 
 thread_local! {
     static UI_STATE: Cell<UiHandles> = Cell::new(UiHandles::default());
+    static DONATE_WND: Cell<HWND> = Cell::new(HWND::default());
+    static DONATE_BMP: Cell<HBITMAP> = Cell::new(HBITMAP::default());
+    static DONATE_CLASS_REG: Cell<bool> = const { Cell::new(false) };
     static INSTALLED_APPS: RefCell<Vec<InstalledApp>> = const { RefCell::new(Vec::new()) };
     static CACHED_RULES: RefCell<Vec<ManagedRule>> = const { RefCell::new(Vec::new()) };
 }
@@ -631,9 +640,17 @@ unsafe fn on_create(hwnd: HWND) {
     let lbl_hdr_sub = mk_ctrl(
         Default::default(),
         WC_STATICW,
-        "一键让软件彻底断网，或只屏蔽指定网站（支持直接把桌面软件图标拖进来）",
+        "一键让软件彻底断网，或只屏蔽指定网站（支持直接拖入桌面图标）",
         Default::default(),
         ID_LBL_HDR_SUB,
+    );
+
+    let btn_donate = mk_ctrl(
+        Default::default(),
+        WC_BUTTONW,
+        "赞赏支持",
+        WS_TABSTOP | windows::Win32::UI::WindowsAndMessaging::WINDOW_STYLE(BS_PUSHBUTTON as u32),
+        ID_BTN_DONATE,
     );
 
     let radio_mode_all = mk_ctrl(
@@ -804,6 +821,7 @@ unsafe fn on_create(hwnd: HWND) {
         header_icon,
         lbl_hdr_title,
         lbl_hdr_sub,
+        btn_donate,
         radio_mode_all,
         radio_mode_domain,
         current_mode: UiMode::BlockAllNetwork,
@@ -943,6 +961,7 @@ unsafe fn apply_fonts_to_all() {
 
     let regular_ctrls = [
         ui.lbl_hdr_sub,
+        ui.btn_donate,
         ui.lbl_app,
         ui.combo_app,
         ui.btn_browse,
@@ -1035,8 +1054,12 @@ unsafe fn layout_controls(hwnd: HWND) {
     let icon_sz = s(46);
     let icon_x = banner_rc.left + s(16);
     let icon_y = banner_rc.top + (banner_h - icon_sz) / 2;
+    let donate_btn_w = s(92);
+    let donate_btn_h = s(30);
+    let donate_btn_x = banner_rc.right - donate_btn_w - s(16);
+    let donate_btn_y = banner_rc.top + (banner_h - donate_btn_h) / 2;
     let hdr_text_x = icon_x + icon_sz + s(14);
-    let hdr_text_w = (banner_rc.right - hdr_text_x - s(14)).max(s(100));
+    let hdr_text_w = (donate_btn_x - hdr_text_x - s(12)).max(s(100));
 
     let is_domain_mode = ui.current_mode == UiMode::BlockSpecificDomain;
 
@@ -1121,6 +1144,14 @@ unsafe fn layout_controls(hwnd: HWND) {
         banner_rc.top + s(38),
         hdr_text_w,
         s(20),
+        true,
+    );
+    let _ = MoveWindow(
+        ui.btn_donate,
+        donate_btn_x,
+        donate_btn_y,
+        donate_btn_w,
+        donate_btn_h,
         true,
     );
 
@@ -1443,6 +1474,7 @@ unsafe fn on_command(hwnd: HWND, id: usize, notif: u32) {
             }
         }
         ID_BTN_BROWSE => open_app_picker_dialog(hwnd),
+        ID_BTN_DONATE => open_donate_window(hwnd),
         ID_BTN_APPLY => handle_apply_action(),
         ID_BTN_TOGGLE => handle_toggle_selected_rule(),
         ID_BTN_REMOVE => handle_remove_selected_rule(),
@@ -1732,5 +1764,215 @@ unsafe fn reload_rules_into_listview(select_rule_name: Option<&str>) {
                 &format!("读取列表遇到问题：{}", err.replace('\n', " ")),
             );
         }
+    }
+}
+
+/// 打开内置微信赞赏收款码小窗口（免联网，收款码直接内嵌在单文件资源中）
+unsafe fn open_donate_window(parent_hwnd: HWND) {
+    let existing = DONATE_WND.with(|c| c.get());
+    if !existing.0.is_null() && IsWindow(existing).as_bool() {
+        let _ = ShowWindow(existing, SW_SHOW);
+        let _ = SetForegroundWindow(existing);
+        return;
+    }
+
+    let Ok(hinst) = GetModuleHandleW(None) else {
+        return;
+    };
+    let class_name = w!("NetSpriteDonateWnd");
+
+    if !DONATE_CLASS_REG.with(|c| c.get()) {
+        let app_icon = LoadImageW(
+            hinst,
+            PCWSTR(1usize as *const u16),
+            IMAGE_ICON,
+            0,
+            0,
+            LR_DEFAULTSIZE | LR_SHARED,
+        )
+        .map(|h| HICON(h.0))
+        .unwrap_or_default();
+
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(donate_wnd_proc),
+            hInstance: hinst.into(),
+            hIcon: app_icon,
+            hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
+            hbrBackground: CreateSolidBrush(COL_CARD_BG),
+            lpszClassName: class_name,
+            ..Default::default()
+        };
+        if RegisterClassW(&wc) != 0 {
+            DONATE_CLASS_REG.with(|c| c.set(true));
+        }
+    }
+
+    let dpi = get_window_dpi(parent_hwnd);
+    let win_w = scale_px(336, dpi);
+    let win_h = scale_px(476, dpi);
+
+    // 居中显示在主窗口上方
+    let mut prc = RECT::default();
+    let (x, y) = if GetWindowRect(parent_hwnd, &mut prc).is_ok() {
+        let px = prc.left + ((prc.right - prc.left) - win_w) / 2;
+        let py = prc.top + ((prc.bottom - prc.top) - win_h) / 2;
+        (px.max(20), py.max(20))
+    } else {
+        (CW_USEDEFAULT, CW_USEDEFAULT)
+    };
+
+    let title = to_wide("断网小精灵 — 赞赏支持");
+    if let Ok(dwnd) = CreateWindowExW(
+        Default::default(),
+        class_name,
+        PCWSTR(title.as_ptr()),
+        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
+        x,
+        y,
+        win_w,
+        win_h,
+        parent_hwnd,
+        None,
+        hinst,
+        None,
+    ) {
+        DONATE_WND.with(|c| c.set(dwnd));
+        let _ = ShowWindow(dwnd, SW_SHOW);
+        let _ = UpdateWindow(dwnd);
+    }
+}
+
+unsafe extern "system" fn donate_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match msg {
+        WM_CREATE => {
+            if let Ok(hinst) = GetModuleHandleW(None) {
+                if let Ok(handle) = LoadImageW(
+                    hinst,
+                    PCWSTR(2usize as *const u16),
+                    IMAGE_BITMAP,
+                    0,
+                    0,
+                    LR_DEFAULTCOLOR,
+                ) {
+                    DONATE_BMP.with(|c| c.set(HBITMAP(handle.0)));
+                }
+            }
+            LRESULT(0)
+        }
+        WM_KEYDOWN => {
+            // 按 ESC 快捷关闭赞赏窗口
+            if wparam.0 == 0x1B {
+                let _ = DestroyWindow(hwnd);
+            }
+            LRESULT(0)
+        }
+        WM_PAINT => {
+            let mut ps = PAINTSTRUCT::default();
+            let hdc = BeginPaint(hwnd, &mut ps);
+            let mut rc = RECT::default();
+            let _ = GetClientRect(hwnd, &mut rc);
+            let cw = rc.right - rc.left;
+            let ch = rc.bottom - rc.top;
+
+            let bg_brush = CreateSolidBrush(COL_CARD_BG);
+            FillRect(hdc, &rc, bg_brush);
+            let _ = DeleteObject(bg_brush);
+
+            let dpi = get_window_dpi(hwnd);
+            let hbmp = DONATE_BMP.with(|c| c.get());
+            let mut bottom_of_img = scale_px(370, dpi);
+
+            if !hbmp.0.is_null() {
+                let mut bm = BITMAP::default();
+                let got = GetObjectW(
+                    hbmp,
+                    std::mem::size_of::<BITMAP>() as i32,
+                    Some(&mut bm as *mut BITMAP as *mut _),
+                );
+                if got > 0 && bm.bmWidth > 0 && bm.bmHeight > 0 {
+                    let pad = scale_px(18, dpi);
+                    let max_w = (cw - pad * 2).max(100);
+                    let max_h = (ch - scale_px(64, dpi)).max(120);
+                    let scale_w = max_w as f32 / bm.bmWidth as f32;
+                    let scale_h = max_h as f32 / bm.bmHeight as f32;
+                    let ratio = scale_w.min(scale_h);
+                    let dst_w = (bm.bmWidth as f32 * ratio).round() as i32;
+                    let dst_h = (bm.bmHeight as f32 * ratio).round() as i32;
+                    let dst_x = (cw - dst_w) / 2;
+                    let dst_y = scale_px(14, dpi);
+                    bottom_of_img = dst_y + dst_h;
+
+                    let mem_dc = CreateCompatibleDC(hdc);
+                    let old_obj = SelectObject(mem_dc, hbmp);
+                    SetStretchBltMode(hdc, HALFTONE);
+                    let _ = StretchBlt(
+                        hdc,
+                        dst_x,
+                        dst_y,
+                        dst_w,
+                        dst_h,
+                        mem_dc,
+                        0,
+                        0,
+                        bm.bmWidth,
+                        bm.bmHeight,
+                        SRCCOPY,
+                    );
+                    SelectObject(mem_dc, old_obj);
+                    let _ = DeleteDC(mem_dc);
+                }
+            }
+
+            let ui = UI_STATE.with(|c| c.get());
+            let old_font = if !ui.font_regular.0.is_null() {
+                Some(SelectObject(hdc, ui.font_regular))
+            } else {
+                None
+            };
+            SetBkMode(hdc, TRANSPARENT);
+            SetTextColor(hdc, COL_TEXT_MUTED);
+            let mut text_rc = RECT {
+                left: scale_px(12, dpi),
+                top: bottom_of_img + scale_px(6, dpi),
+                right: cw - scale_px(12, dpi),
+                bottom: ch - scale_px(8, dpi),
+            };
+            let mut tip = to_wide("觉得顺手的话，欢迎微信扫码请作者喝杯咖啡～");
+            let tip_len = tip.len().saturating_sub(1);
+            let _ = DrawTextW(
+                hdc,
+                &mut tip[..tip_len],
+                &mut text_rc,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+            );
+            if let Some(of) = old_font {
+                SelectObject(hdc, of);
+            }
+
+            let _ = EndPaint(hwnd, &ps);
+            LRESULT(0)
+        }
+        WM_CLOSE => {
+            let _ = DestroyWindow(hwnd);
+            LRESULT(0)
+        }
+        WM_DESTROY => {
+            let old_bmp = DONATE_BMP.with(|c| {
+                let b = c.get();
+                c.set(HBITMAP::default());
+                b
+            });
+            if !old_bmp.0.is_null() {
+                let _ = DeleteObject(old_bmp);
+            }
+            DONATE_WND.with(|c| c.set(HWND::default()));
+            LRESULT(0)
+        }
+        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
     }
 }
