@@ -1,0 +1,31 @@
+#pragma code_page(65001)
+#define RT_MANIFEST 24
+
+1 ICON "app.ico"
+1 RT_MANIFEST "app.manifest"
+
+1 VERSIONINFO
+FILEVERSION     1,0,0,0
+PRODUCTVERSION  1,0,0,0
+FILEOS          0x00040004L
+FILETYPE        0x00000001L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404B0"
+        BEGIN
+            VALUE "CompanyName",      "NetSprite Tools\0"
+            VALUE "FileDescription",  "断网小精灵 - 软件联网与网站屏蔽助手\0"
+            VALUE "FileVersion",      "1.0.0.0\0"
+            VALUE "InternalName",     "win-outbound-blocker\0"
+            VALUE "LegalCopyright",   "Copyright (C) 2026 NetSprite Tools\0"
+            VALUE "OriginalFilename", "断网小精灵.exe\0"
+            VALUE "ProductName",      "断网小精灵\0"
+            VALUE "ProductVersion",   "1.0.0.0\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0804, 1200
+    END
+END
