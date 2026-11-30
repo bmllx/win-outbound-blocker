@@ -1,0 +1,47 @@
+非商用软件许可协议 (Non-Commercial Software License)
+Copyright (c) 2026 bmllx (断网小精灵 / win-outbound-blocker)
+
+【中文条款】
+
+1. 允许的使用范围（非商用）
+   在遵守本协议条款的前提下，版权所有者免费授予任何个人或非营利组织以下权利：
+   - 自由下载、运行、复制、研究、修改本软件的源代码及编译产物；
+   - 在个人学习、科研、教学或非营利性场景下免费分发本软件或其修改版本。
+
+2. 禁止商业用途
+   未经版权所有者事先书面许可，任何个人、企业或组织不得将本软件（含源代码、二进制程序及任何衍生版本）用于任何商业目的，包括但不限于：
+   - 直接或间接出售、出租、转授权本软件或其衍生作品；
+   - 将本软件集成、捆绑或内嵌到任何收费软件、商业硬件或付费服务中；
+   - 以盈利或商业运营为目的向第三方提供基于本软件的托管、代办或增值服务。
+   如需商业授权，请通过本仓库联系版权所有者获取书面许可。
+
+3. 署名与声明保留
+   在重新分发源代码、编译产物或修改后的衍生版本时，必须完整保留上述版权声明及本许可协议全文。
+
+4. 免责声明
+   本软件按“现状（AS IS）”提供，不附带任何明示或暗示的担保（包括但不限于适销性、特定用途适用性及不侵权担保）。在任何情况下，版权所有者均不对因使用或无法使用本软件而导致的任何直接、间接或附带损失承担责任。
+
+------------------------------------------------------------------------
+
+[English Terms]
+
+1. Permitted Non-Commercial Use
+   Subject to the terms of this license, the copyright holder grants you a
+   free, non-exclusive license to use, copy, study, modify, and redistribute
+   this software and its source code solely for personal, educational,
+   research, or other non-commercial purposes.
+
+2. No Commercial Use
+   Without prior written permission from the copyright holder, you may NOT
+   use this software (in source or binary form, or any derivative works) for
+   any commercial purpose, including but not limited to selling, renting,
+   bundling with paid products, or providing commercial services.
+
+3. Attribution and Notice
+   All copies or substantial portions of the software, including modified
+   versions, must retain the copyright notice and this license text.
+
+4. Disclaimer of Warranty
+   THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY
+   CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.

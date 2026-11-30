@@ -23,3 +23,10 @@
   export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
   cargo build --release --target x86_64-pc-windows-gnu
   ```
+
+## 许可协议
+
+本项目采用**非商用软件许可协议**（详见 [LICENSE](./LICENSE)）：
+- 允许免费用于个人使用、学习研究、修改与非营利分享；
+- **禁止未经书面授权的任何商业用途**（包括售卖、捆绑收费软件或商业盈利服务）。
+
